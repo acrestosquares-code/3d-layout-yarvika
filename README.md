@@ -20,7 +20,7 @@ See [render-tools/README.md](render-tools/README.md) to regenerate the architect
 
 ## Live A2S CRM availability
 
-The privately hosted 3D viewer requests its same-origin read-only proxy at `/api/plot-status`. The server reads the CRM endpoint using a server-only shared credential. It matches CRM plot numbers 1–114 and refreshes every 30 seconds while the viewer is visible.
+The PIN-protected 3D viewer requests its same-origin read-only proxy at `/api/plot-status`. The server reads the CRM endpoint using a server-only shared credential. It matches CRM plot numbers 1–114 and refreshes every 30 seconds while the viewer is visible.
 
 - **Green:** available (verified in the CRM).
 - **Amber:** booked / reserved (CRM Reserved).
@@ -29,6 +29,6 @@ The privately hosted 3D viewer requests its same-origin read-only proxy at `/api
 
 Manage all availability in the CRM. Booking records also update CRM inventory. The layout cannot write to the CRM and does not use Redis or an administrator code. If the feed is unavailable, it stops advertising previously available plots and marks the display stale; previously booked and sold plots remain marked as last known. No customer details, prices, or internal CRM IDs are returned.
 
-The layout is deployed separately from the CRM and main website with private Site access. Run `npm run build` to copy the browser assets to `dist/client` and the Worker to `dist/server/index.js`. Configure `PLOT_AVAILABILITY_KEY` only in the private server runtime and CRM runtime, never in frontend code. Plain static local hosting shows unconfirmed status rather than pretending to have live CRM access. Do not deploy the credential-backed proxy on a public, unauthenticated host. The old Vercel API is disabled.
+The layout is deployed separately from the CRM and main website with a server-enforced PIN. The platform URL can be reached without a ChatGPT account, but every map asset and the inventory feed require a valid PIN session. Run `npm run build` to copy the browser assets to `dist/client` and the Worker to `dist/server/index.js`. Configure `PLOT_AVAILABILITY_KEY` only in the layout server and CRM runtime. Configure `LAYOUT_ACCESS_PIN` as a server secret and bind the separate D1 database (`DB`) for rate limits and eight-hour sessions. Never put credentials in frontend code. Plain static local hosting shows unconfirmed status rather than pretending to have live CRM access. The worker refuses to serve the map or availability if the PIN or session database is unavailable. The old Vercel API is disabled.
 
 Run the status validation checks with `node --test tests/availability.test.mjs`.

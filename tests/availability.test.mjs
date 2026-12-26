@@ -20,7 +20,7 @@ test('network failure never presents a stale available plot as confirmed',()=>{
  assert.equal(visibleStatus(map,1,true),'unconfirmed');assert.equal(visibleStatus(map,2,true),'booked');assert.equal(visibleStatus(map,3,true),'sold');
 });
 
-import {serve} from '../worker.js';
+import {serveAuthorized as serve} from '../worker.js';
 test('private proxy sends server secret only to CRM and rejects writes',async()=>{
  const original=globalThis.fetch;
  const secret='test-only-secret-minimum-length-for-local-checks';

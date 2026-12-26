@@ -120,3 +120,6 @@ body.map-expanded main:has(aside.open) .quick-plot-details:not([hidden]){display
 .plot-list button.unconfirmed-plot.chosen{background:#596963;color:white}
 .booked-notice{margin:12px 0;padding:12px 10px;border-radius:8px;background:#fff0ca;color:#754801;text-align:center;font-size:14px;font-weight:700}
 @media(max-width:780px){.booked-dot,.unknown-dot{width:8px;height:8px}}
+
+.logout-form{margin:0;display:inline-flex}.logout-form button{white-space:nowrap}
+@media(max-width:460px){.head-actions>a.primary{display:none}}
