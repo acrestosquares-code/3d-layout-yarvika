@@ -1,8 +1,11 @@
-import {cpSync,copyFileSync,mkdirSync,rmSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,rmSync,readdirSync} from 'node:fs';
+import {extname} from 'node:path';
 rmSync('dist',{recursive:true,force:true});
-mkdirSync('dist/client',{recursive:true});
 mkdirSync('dist/server',{recursive:true});
-const assets=['index.html','style.css','app.js','availability.js','amenities.js','infrastructure.js','plot-boundaries.js','plot-details.js','plot-measurements.js','realism.js','logo.png','layout-plan.jpeg','brochure-layout.jpg','architectural-aerial.jpg','architectural-entrance.jpg','architectural-landscape.jpg','architectural-night.jpg','architectural-recreation.jpg'];
-for(const name of assets)copyFileSync(name,'dist/client/'+name);
-cpSync('vendor','dist/client/vendor',{recursive:true});
-copyFileSync('worker.js','dist/server/index.js');
+const assets=['index.html','style.css','app.js','availability.js','amenities.js','infrastructure.js','plot-boundaries.js','plot-details.js','plot-measurements.js','realism.js','logo.png','layout-plan.jpeg','brochure-layout.jpg','architectural-aerial.jpg','architectural-entrance.jpg','architectural-landscape.jpg','architectural-night.jpg','architectural-recreation.jpg',...readdirSync('vendor').filter(n=>n.endsWith('.js')).map(n=>'vendor/'+n)];
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg'};
+const embedded=Object.fromEntries(assets.map(name=>[name,{type:mime[extname(name)]||'application/octet-stream',data:readFileSync(name).toString('base64')}]));
+const marker='/*__PRIVATE_MAP_ASSETS__*/ null';
+const worker=readFileSync('worker.js','utf8');
+if(!worker.includes(marker))throw Error('Private asset marker missing');
+writeFileSync('dist/server/index.js',worker.replace(marker,()=>JSON.stringify(embedded)));

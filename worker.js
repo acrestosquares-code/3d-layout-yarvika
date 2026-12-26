@@ -1,5 +1,6 @@
 // The PIN gate protects this entire app, including static assets and CRM availability.
 // CRM credentials never leave the server; the layout cannot write inventory.
+const privateAssets=/*__PRIVATE_MAP_ASSETS__*/ null;
 const CRM_URL='https://crm.acrestosquares.com/api/public/yarvika/availability';
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
 function json(data,status=200){return Response.json(data,{status,headers});}
@@ -22,6 +23,15 @@ export async function serveAuthorized(request,env){
     }catch{return json({error:'CRM availability unavailable'},503);}
   }
   if(request.method!=='GET'&&request.method!=='HEAD')return new Response(null,{status:405,headers});
+  // Built map assets are embedded in the Worker, not in the hosting platform's
+  // independently served public static directory. Every byte passes the PIN gate.
+  if(privateAssets){
+    const name=path==='/'?'index.html':decodeURIComponent(path.slice(1));
+    if(!Object.hasOwn(privateAssets,name))return new Response('Not found',{status:404,headers});
+    const asset=privateAssets[name];
+    return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(asset.data),c=>c.charCodeAt(0)),{headers:{...headers,'Content-Type':asset.type}});
+  }
+  // Used only by the local test harness; the production bundle embeds assets.
   if(!env.ASSETS)return new Response('Layout unavailable',{status:503,headers});
   const asset=await env.ASSETS.fetch(request);
   const output=new Response(asset.body,asset);
