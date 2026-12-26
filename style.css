@@ -105,3 +105,18 @@ body.map-expanded main:has(aside.open) .quick-plot-details:not([hidden]){display
 #inventory-save:disabled{opacity:.65;cursor:wait}
 @media(max-width:780px){.plot-status{font-size:11px;padding:4px 7px}.sold-dot{width:8px;height:8px}.inventory-dialog form{padding:16px}.inventory-dialog .dialog-header{padding:16px}}
 #inventory-code-label[hidden],#inventory-admin[hidden],#quick-plot-manage[hidden]{display:none!important}
+
+/* CRM availability statuses, including both lighting modes and the fallback view. */
+.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+.stats div{border:0!important;padding:4px}
+.stats #booked-count{color:#9b6406}.stats #sold-count{color:#ae3443}.stats #unconfirmed-count{color:#66736f}
+.booked-dot,.unknown-dot{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
+.booked-dot{background:#e8a52f;border:1px solid #ffdb8d}.unknown-dot{background:#929b9a;border:1px solid #c6d1cc}
+.plot-status.booked-status{color:#754801;background:#fff0ca;border-color:#e6bd65}
+.plot-status.unconfirmed-status{color:#53615e;background:#e8edeb;border-color:#b9c6c1}
+.plot-list button.booked-plot{color:#754801;background:#fff0ca;border:1px solid #e6bd65}
+.plot-list button.booked-plot.chosen{background:#9b6406;color:white;border-color:#754801}
+.plot-list button.unconfirmed-plot{color:#48544f;background:#e8edeb;border:1px solid #c4cfca}
+.plot-list button.unconfirmed-plot.chosen{background:#596963;color:white}
+.booked-notice{margin:12px 0;padding:12px 10px;border-radius:8px;background:#fff0ca;color:#754801;text-align:center;font-size:14px;font-weight:700}
+@media(max-width:780px){.booked-dot,.unknown-dot{width:8px;height:8px}}

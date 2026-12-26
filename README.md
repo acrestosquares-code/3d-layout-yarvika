@@ -18,15 +18,17 @@ Open http://localhost:8080. The root directory is the static hosting output and 
 
 See [render-tools/README.md](render-tools/README.md) to regenerate the architectural renders.
 
-## Shared sold-plot inventory
+## Live A2S CRM availability
 
-The updated map shows sold plots in red in both lighting modes. Selecting a sold plot shows a sold badge and keeps size and facing information. Unmarked plots are **not** confirmed available. The owner can mark or restore a plot from its detail panel, and the live map refreshes server status every 30 seconds.
+The privately hosted 3D viewer requests its same-origin read-only proxy at `/api/plot-status`. The server reads the CRM endpoint using a server-only shared credential. It matches CRM plot numbers 1–114 and refreshes every 30 seconds while the viewer is visible.
 
-The ChatGPT-hosted site uses its own durable database with signed-in owner authorization. For a standalone Vercel deployment, the included `api/plot-status.js` is a serverless endpoint with durable Redis storage and administrator-code authorization.
+- **Green:** available (verified in the CRM).
+- **Amber:** booked / reserved (CRM Reserved).
+- **Red:** sold.
+- **Gray:** status not verified or unavailable.
 
-1. Create/connect an Upstash Redis database to the Vercel project.
-2. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as private environment variables.
-3. Set `PLOT_ADMIN_CODE` to a strong random code of at least 16 characters, shared only with sales administrators. Redeploy.
-4. Open Plots, select a plot, and choose **Manage plot status**. Enter the admin code, select Sold or Not marked sold, and save.
+Manage all availability in the CRM. Booking records also update CRM inventory. The layout cannot write to the CRM and does not use Redis or an administrator code. If the feed is unavailable, it stops advertising previously available plots and marks the display stale; previously booked and sold plots remain marked as last known. No customer details, prices, or internal CRM IDs are returned.
 
-The standalone deployment and ChatGPT-hosted site use separate inventory databases unless explicitly integrated. A static server does not support editing; the page reports status unavailable if the API is not configured. Never expose the database token or admin code in frontend files or Git.
+The layout is deployed separately from the CRM and main website with private Site access. Run `npm run build` to copy the browser assets to `dist/client` and the Worker to `dist/server/index.js`. Configure `PLOT_AVAILABILITY_KEY` only in the private server runtime and CRM runtime, never in frontend code. Plain static local hosting shows unconfirmed status rather than pretending to have live CRM access. Do not deploy the credential-backed proxy on a public, unauthenticated host. The old Vercel API is disabled.
+
+Run the status validation checks with `node --test tests/availability.test.mjs`.
