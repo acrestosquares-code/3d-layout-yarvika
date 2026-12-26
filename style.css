@@ -47,3 +47,32 @@ body[data-lighting=night] .stage{background:#0b1929}body[data-lighting=night] .m
  .stage.has-plot-summary .map-bottom{visibility:hidden}
  main:has(aside.open) .quick-plot-details:not([hidden]){display:none}
 }
+
+/* Larger default view and an expanded map with an accessible details drawer. */
+.map-controls #reset{font-size:12px;line-height:1.25;padding:10px 7px}
+.map-controls #expand-map,.map-controls #drag-mode{font-size:12px;white-space:nowrap;padding:9px 7px}
+body.map-expanded header,body.map-expanded footer{display:none}
+body.map-expanded main{position:relative;width:100%;height:100dvh;flex:1 1 auto}
+body.map-expanded aside{display:none;position:absolute;z-index:7;top:12px;bottom:12px;left:12px;width:min(340px,calc(100% - 24px));max-height:none;border:1px solid var(--border);border-radius:15px;box-shadow:0 12px 40px #071f3366;padding-bottom:68px}
+body.map-expanded aside.open{display:flex}
+body.map-expanded #mobile-panel{position:absolute;display:block;left:50%;transform:translateX(-50%);bottom:11px;z-index:8;padding:11px 22px;box-shadow:0 4px 15px #183e3444;white-space:nowrap}
+body.map-expanded .map-bottom{bottom:59px}
+body.map-expanded .quick-plot-details:not([hidden]){position:absolute;display:block;bottom:61px;left:12px;right:12px;z-index:5;max-width:520px;margin:auto;background:#f8fcfc;border:1px solid #94dfe9;border-radius:13px;padding:12px;box-shadow:0 8px 24px #08192573;color:#203e45}
+body.map-expanded .quick-plot-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+body.map-expanded .quick-plot-header h2{font-size:17px;letter-spacing:-.025em;margin:0;color:#153f49}
+body.map-expanded .quick-plot-header button{background:transparent;color:#426b75;border:0;padding:4px 8px;font-size:17px;border-radius:5px}
+body.map-expanded .quick-plot-details .plot-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:7px 0 5px}
+body.map-expanded .quick-plot-details .plot-metrics .facing-metric{grid-column:auto}
+body.map-expanded .quick-plot-details .plot-metrics dd{font-size:18px}
+body.map-expanded .quick-plot-details p{font-size:12px;line-height:1.35;margin:5px 0 0;color:#526569}
+body.map-expanded .stage.has-plot-summary .map-bottom{visibility:hidden}
+body.map-expanded main:has(aside.open) .quick-plot-details:not([hidden]){display:none}
+@media(max-width:780px){
+ .map-top-left .map-tag{display:none}
+ .map-top-left{max-width:calc(100% - 48px);align-items:center}
+ .map-controls{top:61px;right:6px;gap:2px}
+ .map-controls button,.map-controls #reset,.map-controls #expand-map,.map-controls #drag-mode{min-width:49px;padding:7px 5px;font-size:10px}
+ .map-controls #plus,.map-controls #minus{font-size:19px;padding:4px}
+ body.map-expanded aside{top:auto;bottom:0;left:0;right:0;width:100%;max-height:72%;border-radius:18px 18px 0 0;padding-bottom:64px}
+ .quick-plot-details .plot-metrics dd,.quick-plot-details .plot-metrics .facing-metric dd{font-size:18px}
+}
