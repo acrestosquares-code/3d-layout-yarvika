@@ -76,3 +76,32 @@ body.map-expanded main:has(aside.open) .quick-plot-details:not([hidden]){display
  body.map-expanded aside{top:auto;bottom:0;left:0;right:0;width:100%;max-height:72%;border-radius:18px 18px 0 0;padding-bottom:64px}
  .quick-plot-details .plot-metrics dd,.quick-plot-details .plot-metrics .facing-metric dd{font-size:18px}
 }
+
+/* Shared plot availability */
+.sold-dot{display:inline-block;width:10px;height:10px;background:#ce414e;border:1px solid #f5a3a1;border-radius:2px;flex:none}
+.plot-status{display:inline-flex;align-items:center;width:fit-content;white-space:nowrap;font-size:12px;font-weight:750;padding:5px 9px;border-radius:7px;color:#34583e;background:#eaf0e4;border:1px solid #d6e1cd}
+.plot-status.sold-status,.sold-status{color:#8d2033;background:#fce6e7;border-color:#e9a3a6}
+.detail-top{gap:5px}.detail-top .plot-status{white-space:normal;text-align:center}
+.plot-list button.sold-plot{color:#8f1e2d;background:#fbe2e3;border:1px solid #e9a3a9}
+.plot-list button.sold-plot.chosen{background:#b63845;color:white;border-color:#9e303b;box-shadow:0 0 0 2px #edabb1}
+.sold-notice{margin:12px 0;padding:12px 10px;border-radius:8px;background:#fbe4e5;color:#901e2c;text-align:center;font-size:14px;font-weight:700}
+.inventory-tools{display:grid;gap:8px;padding:10px 0}
+#inventory-status{margin:0;color:#576c5f;font-size:12px;line-height:1.4}
+.manage-plot,#inventory-admin{padding:10px 12px;border:1px solid #aec4b2;background:#fff;color:#154b35;border-radius:8px;font-weight:700;font-size:13px;width:100%;cursor:pointer}
+.manage-plot:hover,#inventory-admin:hover{background:#e9f2e9}
+#quick-plot-details .quick-plot-header>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#quick-plot-manage:not([hidden]){margin-top:6px;width:100%}
+.inventory-dialog{max-width:min(450px,calc(100vw - 24px));width:450px;padding:0;border:1px solid #d6e4dc;border-radius:14px;box-shadow:0 20px 90px #132b2455}
+.inventory-dialog::backdrop{background:#101e20a6}
+.inventory-dialog form{display:grid;gap:15px;padding:20px}
+.inventory-dialog .dialog-header{padding:18px 20px 10px;align-items:flex-start}
+.inventory-dialog .dialog-header p{margin:6px 0 0;font-size:14px;color:#607267}
+.inventory-dialog label{display:grid;gap:7px;font-size:14px;font-weight:700;color:#203e30}
+.inventory-dialog input,.inventory-dialog select{padding:11px;border:1px solid #c8d4ca;background:#fff;color:#153c2d;border-radius:8px;font:inherit;width:100%}
+.inventory-current{font-size:14px;font-weight:700;padding:10px;border:1px solid #dbe7d9;border-radius:8px;background:#f2f6ee}
+.inventory-current.sold-status{background:#fbe4e5;border-color:#e9a3a9;color:#8f1e2d}
+#inventory-result{margin:0;font-size:14px;line-height:1.5;min-height:1em;color:#345b45}
+#inventory-save{width:100%}
+#inventory-save:disabled{opacity:.65;cursor:wait}
+@media(max-width:780px){.plot-status{font-size:11px;padding:4px 7px}.sold-dot{width:8px;height:8px}.inventory-dialog form{padding:16px}.inventory-dialog .dialog-header{padding:16px}}
+#inventory-code-label[hidden],#inventory-admin[hidden],#quick-plot-manage[hidden]{display:none!important}

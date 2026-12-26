@@ -34,7 +34,10 @@ const compactMap=()=>window.innerWidth<=780||expandedMap;
 const mapMagnification=width=>width<=780?1.67:1.22;
 const VIEW_CENTER=[690,610],CLOSE_CENTER=[590,585];
 const VIEW_BOUNDS=[[59,470],[303,470],[338,385],[789,385],[789,93],[930,95],[937,70],[1085,102],[1023,890],[1085,897],[1130,875],[1145,845],[1184,137],[1318,166],[1264,1174],[1131,1174],[1132,1100],[1111,1052],[1066,1034],[289,960],[289,1075],[158,1072],[158,750],[59,750]];
-let lightingMode='night',lightingRig=null,selectedMaterial=null,selectedOutlineMaterial=null;
+let lightingMode='night',lightingRig=null,selectedMaterial=null,selectedOutlineMaterial=null,soldMaterial=null,soldSelectedMaterial=null,soldOutlineMaterial=null;
+const inventory={sold:new Set(),loaded:false,stale:false,canEdit:false,supportsCode:false,configured:false};
+const isSold=p=>inventory.sold.has(typeof p==='number'?p:p.n);
+const plotStatus=p=>isSold(p)?'Sold':inventory.loaded&&!inventory.stale?'Not marked sold':'Status unconfirmed';
 const LIFT_PLAN=29,LIFT_WORLD=4.205;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false;
 plots.forEach(p=>p.lift=0);
@@ -51,11 +54,11 @@ function setLighting(mode){
  lightingMode=mode==='day'?'day':'night';document.body.dataset.lighting=lightingMode;
  byId('day-view').setAttribute('aria-pressed',String(lightingMode==='day'));byId('night-view').setAttribute('aria-pressed',String(lightingMode==='night'));
  if(lightingRig){const night=lightingMode==='night';lightingRig.hemi.intensity=night?.75:1.45;lightingRig.hemi.color.set(night?0x9dbdff:0xeaf4ff);lightingRig.hemi.groundColor.set(night?0x26364a:0x70835b);lightingRig.sun.intensity=night?.58:2.8;lightingRig.sun.color.set(night?0x9dbdff:0xffe7b9);scene.background.set(night?0x101e31:0xbfcdb4);scene.fog.color.copy(scene.background);renderer.toneMappingExposure=night?.96:1.03;lightingRig.nightGroup.visible=night;}
- if(selectedMaterial)selectedMaterial.emissiveIntensity=lightingMode==='night'?.73:.22;
+ if(selectedMaterial)selectedMaterial.emissiveIntensity=lightingMode==='night'?.73:.22; if(soldMaterial)soldMaterial.emissiveIntensity=lightingMode==='night'?.42:.12;if(soldSelectedMaterial)soldSelectedMaterial.emissiveIntensity=lightingMode==='night'?.8:.3;
  if(fallback)fallback.draw();
 }
 byId('day-view').onclick=()=>setLighting('day');byId('night-view').onclick=()=>setLighting('night');
-function refreshPlotMaterials(){plots.forEach(p=>{if(!p.mesh||!p.outline||!p.baseMaterial||!selectedMaterial)return;p.mesh.material=p===selected?selectedMaterial:p.baseMaterial;p.outline.material=p===selected?selectedOutlineMaterial:p.baseOutlineMaterial;if(p!==selected)p.baseMaterial.color.set(p===hovered?0xd5df93:p.color);});}
+function refreshPlotMaterials(){plots.forEach(p=>{if(!p.mesh||!p.outline||!p.baseMaterial||!selectedMaterial)return;const sold=isSold(p);p.mesh.material=sold?(p===selected?soldSelectedMaterial:soldMaterial):p===selected?selectedMaterial:p.baseMaterial;p.outline.material=sold?soldOutlineMaterial:p===selected?selectedOutlineMaterial:p.baseOutlineMaterial;if(!sold&&p!==selected)p.baseMaterial.color.set(p===hovered?0xd5df93:p.color);});}
 function stepPlotLift(dt){
  let moving=false;const f=reducedMotion?1:1-Math.exp(-Math.min(60,Math.max(1,dt))/105);
  for(const p of plots){const target=p===selected?1:0;if(Math.abs(target-p.lift)>.002){p.lift+=(target-p.lift)*f;moving=true;}else p.lift=target;
@@ -79,19 +82,27 @@ function choose(n,{focus=false,show=true}={}){
  const p=plotMap.get(Number(n));if(!p)return;
  selected=p;summaryDismissed=false;setPanel('plots');refreshPlotMaterials();
  document.querySelectorAll('.plot-list button').forEach(b=>{b.classList.toggle('chosen',+b.dataset.plot===p.n);b.setAttribute('aria-pressed',String(+b.dataset.plot===p.n))});
- const d=getPlotDetails(p.n);
- const subtitle=d.roadSides.length>1?'Corner plot · '+d.roadSides.length+' road-facing sides':d.facing+'-facing plot';
- const roads=d.roads.map(r=>'<li><strong>'+r.direction+'</strong><span>'+r.feature+'</span></li>').join('');
- byId('search').value=p.n;
- detail.innerHTML='<div class="detail-card"><div class="detail-top"><h3>Plot '+p.n+'</h3><span class="unknown">Not confirmed</span></div><span class="selected-plot-tag">Highlighted on 3D map</span><p class="plot-subtitle">'+subtitle+'</p>'+plotMetrics(d)+'<div class="plot-dimensions"><div><span>Width</span><strong>'+d.width+'</strong></div><div><span>Depth</span><strong>'+d.depth+'</strong></div></div><ul class="plot-road-list">'+roads+'</ul><p class="plot-area-note">'+areaNote(d)+'</p><p class="plot-conversion">1 akkanam = 36 sq ft</p><a class="primary" href="'+contact(p.n)+'" target="_blank" rel="noopener">Enquire on WhatsApp</a><button id="center-plot">Focus on plot</button></div>';
- byId('quick-plot-heading').textContent='Plot '+p.n;
- byId('quick-plot-metrics').innerHTML=plotMetrics(d);
- byId('quick-plot-note').textContent=(d.estimated?'Estimated area · ':'Calculated area · ')+'1 akkanam = 36 sq ft. Verify official area.';
- byId('center-plot').onclick=()=>{focusPlot(p);if(compactMap()){sidebar.classList.remove('open');byId('mobile-panel').textContent='Plot '+p.n+' details'}};
+ renderSelectedDetails(p);
  if(focus)focusPlot(p);
  if(fallback)fallback.animateSelection();
  if(compactMap()){sidebar.classList.remove('open');byId('mobile-panel').textContent='Plot '+p.n+' details';}else if(show)mobileOpen();
  updatePlotSummary();sidebar.scrollTo({top:0,behavior:reducedMotion?'auto':'smooth'});
+}
+function renderSelectedDetails(p){
+ const d=getPlotDetails(p.n);
+ const sold=isSold(p),status=plotStatus(p),canManage=inventory.configured&&(inventory.canEdit||inventory.supportsCode);
+ const subtitle=d.roadSides.length>1?'Corner plot · '+d.roadSides.length+' road-facing sides':d.facing+'-facing plot';
+ const roads=d.roads.map(r=>'<li><strong>'+r.direction+'</strong><span>'+r.feature+'</span></li>').join('');
+ byId('search').value=p.n;
+ detail.innerHTML='<div class="detail-card"><div class="detail-top"><h3>Plot '+p.n+'</h3><span class="plot-status '+(sold?'sold-status':'')+'">'+status+'</span></div><span class="selected-plot-tag">Highlighted on 3D map</span><p class="plot-subtitle">'+subtitle+'</p>'+plotMetrics(d)+'<div class="plot-dimensions"><div><span>Width</span><strong>'+d.width+'</strong></div><div><span>Depth</span><strong>'+d.depth+'</strong></div></div><ul class="plot-road-list">'+roads+'</ul><p class="plot-area-note">'+areaNote(d)+'</p><p class="plot-conversion">1 akkanam = 36 sq ft</p>'+(sold?'<div class="sold-notice">This plot has been marked sold.</div>':'<a class="primary" href="'+contact(p.n)+'" target="_blank" rel="noopener">Enquire on WhatsApp</a>')+(canManage?'<button class="manage-plot" id="manage-selected" type="button">Manage plot status</button>':'')+'<button id="center-plot">Focus on plot</button></div>';
+ byId('quick-plot-heading').textContent='Plot '+p.n;
+ const statusEl=byId('quick-plot-status');statusEl.textContent=status;statusEl.classList.toggle('sold-status',sold);
+ byId('quick-plot-manage').hidden=!canManage;
+ if(canManage)byId('manage-selected').onclick=()=>openInventory(p.n);
+
+ byId('quick-plot-metrics').innerHTML=plotMetrics(d);
+ byId('quick-plot-note').textContent=(d.estimated?'Estimated area · ':'Calculated area · ')+'1 akkanam = 36 sq ft. Verify official area.';
+ byId('center-plot').onclick=()=>{focusPlot(p);if(compactMap()){sidebar.classList.remove('open');byId('mobile-panel').textContent='Plot '+p.n+' details'}};
 }
 function focusPlot(p){if(fallback){fallback.focus(p);return;}if(!ready)return;stopTour();const target=world(...p.center);const offset=camera.position.clone().sub(controls.target);controls.target.copy(new THREE.Vector3(target[0],0,target[1]));camera.position.copy(controls.target).add(offset);camera.zoom=p.zoom||Math.max(camera.zoom,Math.min(5,2.45*mapMagnification(viewport.clientWidth)/1.22));camera.updateProjectionMatrix();controls.update();}
 const list=byId('plot-list');plots.forEach(p=>{const b=document.createElement('button');b.textContent=p.n;b.dataset.plot=p.n;b.setAttribute('aria-label','Plot '+p.n);b.setAttribute('aria-pressed','false');b.onclick=()=>choose(p.n,{focus:true});list.appendChild(b);});
@@ -271,14 +282,17 @@ function init(){
  scene.add(nightGroup);lightingRig={hemi,sun,nightGroup};
  selectedMaterial=new THREE.MeshStandardMaterial({color:0x39cce9,emissive:0x0b8fbc,emissiveIntensity:.73,roughness:.52,metalness:.04});
  selectedOutlineMaterial=new THREE.LineBasicMaterial({color:0xc5faff,transparent:true,opacity:1});
+ soldMaterial=new THREE.MeshStandardMaterial({color:0xce3547,emissive:0xa30b1d,emissiveIntensity:.42,roughness:.82});
+ soldSelectedMaterial=new THREE.MeshStandardMaterial({color:0xff5960,emissive:0xcf2634,emissiveIntensity:.8,roughness:.55});
+ soldOutlineMaterial=new THREE.LineBasicMaterial({color:0xffb0ae,transparent:true,opacity:1});
  refreshPlotMaterials();setLighting(lightingMode);
  camera=new THREE.OrthographicCamera(-110,110,110,-110,.1,1200);camera.up.set(0,1,0);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.08;controls.minZoom=.65;controls.maxZoom=5;controls.maxPolarAngle=Math.PI*.485;controls.minPolarAngle=.001;controls.panSpeed=.7;controls.rotateSpeed=.6;controls.autoRotateSpeed=.9;setDragMode('move');
  ready=true;resize();setView('3d');byId('loading').remove();
  renderer.domElement.setAttribute('aria-label','3D map: drag to move or rotate, pinch to zoom, tap a plot to select');renderer.domElement.tabIndex=0;
  renderer.domElement.addEventListener('pointerdown',e=>{dragStart={x:e.clientX,y:e.clientY};stopTour()});
  renderer.domElement.addEventListener('pointerup',e=>{if(dragStart&&Math.hypot(e.clientX-dragStart.x,e.clientY-dragStart.y)<7){let p=hit(e);if(p)choose(p.n);}});
- renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||e.buttons)return;let p=hit(e);if(hovered!==p){if(hovered&&hovered!==selected)hovered.mesh.material.color.set(hovered.color);hovered=p;if(p&&p!==selected)p.mesh.material.color.set(0xd5df93)}renderer.domElement.style.cursor=p?'pointer':'grab';let fl=byId('float-label');fl.hidden=!p;if(p){const rect=stage.getBoundingClientRect();fl.style.left=e.clientX-rect.left+'px';fl.style.top=e.clientY-rect.top+'px';fl.textContent='Plot '+p.n;}});
- renderer.domElement.addEventListener('pointerleave',()=>{byId('float-label').hidden=true;if(hovered&&hovered!==selected)hovered.mesh.material.color.set(hovered.color);hovered=null});
+ renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||e.buttons)return;let p=hit(e);if(hovered!==p){hovered=p;refreshPlotMaterials()}renderer.domElement.style.cursor=p?'pointer':'grab';let fl=byId('float-label');fl.hidden=!p;if(p){const rect=stage.getBoundingClientRect();fl.style.left=e.clientX-rect.left+'px';fl.style.top=e.clientY-rect.top+'px';fl.textContent='Plot '+p.n+(isSold(p)?' · SOLD':'');}});
+ renderer.domElement.addEventListener('pointerleave',()=>{byId('float-label').hidden=true;hovered=null;refreshPlotMaterials()});
  new ResizeObserver(resize).observe(viewport);animate();
 }
 const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
@@ -345,7 +359,7 @@ function initFallback(){
  solid([[1040,289],[1072,289],[1068,343],[1040,343]],'#c1c4a7','#7c856b',5,'#dadac3');
  // Main road centre lines.
  ctx.save();ctx.strokeStyle='#d5c998';ctx.lineWidth=Math.max(.8,scale*1.4);ctx.setLineDash([Math.max(2,scale*22),Math.max(2,scale*18)]);[[[248,875],[1100,966]],[[1252,180],[1197,1160]]].forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(...project(a,2));ctx.lineTo(...project(b,2));ctx.stroke()});ctx.restore();
- let colors=['#7da154','#82a35a','#779e4e','#82a65b'];plots.forEach((p,i)=>{solid(p.points,'#ded4b8','#8a8f77',3,'#ece8d4');let f=p===selected?'#2bc8e8':p===hovered?'#b4cf80':colors[i%4];const m=inset(p.points,.960),h=6+p.lift*LIFT_PLAN;solid(m,f,p===selected?'#167395':'#567b40',h,p===selected?'#c5faff':'#eae4ce');if(p!==selected)textureOverlay(m,grassPattern,h,.95);});
+ let colors=['#7da154','#82a35a','#779e4e','#82a65b'];plots.forEach((p,i)=>{solid(p.points,'#ded4b8','#8a8f77',3,'#ece8d4');const sold=isSold(p);let f=sold?(p===selected?'#ff6466':'#c64650'):p===selected?'#2bc8e8':p===hovered?'#b4cf80':colors[i%4];const m=inset(p.points,.960),h=6+p.lift*LIFT_PLAN;solid(m,f,sold?'#892c39':p===selected?'#167395':'#567b40',h,sold?'#ffb0ae':p===selected?'#c5faff':'#eae4ce');if(!sold&&p!==selected)textureOverlay(m,grassPattern,h,.95);});
  roadText("PROPOSED 100' WIDE ROAD",[555,902]);roadText("PROPOSED 100' WIDE ROAD",[1232,643],true);roadText("40' ROAD",[180,632],true);roadText("40' ROAD",[184,982],true);[[363,590],[533,607],[704,625],[877,625],[877,232]].forEach(p=>roadText("30' WIDE ROAD",p,true));roadText("30' ROAD",[984,364]);
  // Garden walk, planting beds and colorful blossoms inside the landscaped grounds.
  gardenPath.slice(1).forEach((b,i)=>polygon(strip(gardenPath[i],b,8),'#d1c09c','#b7a986',.6,5));
@@ -364,7 +378,8 @@ function initFallback(){
   ctx.fillStyle='rgba(6,18,36,.67)';ctx.fillRect(0,0,W,H);
   lightPositions.forEach(l=>{const x=l.x+l.dx*8.5,y=l.y+l.dy*8.5;const [gx,gy]=project([x,y],2);const [hx,hy]=project([x,y],28.5);const rr=Math.max(10,scale*27);warmGlow(gx,gy,rr,rr*tilt,.72);warmGlow(hx,hy,Math.max(6,scale*11),Math.max(6,scale*11),1);});
   [[865,856,42],[873,856,42],[881,856,42],[890,856,42],[1018,255,23],[1007,171,22],[1004,527,10],[1007,649,10],[1004,736,10],[991,857,10]].forEach(([x,y,h])=>{let [gx,gy]=project([x,y],3),[hx,hy]=project([x,y],h);let rr=Math.max(9,scale*25);warmGlow(gx,gy,rr,rr*tilt,.9);warmGlow(hx,hy,Math.max(6,scale*8),Math.max(6,scale*8),.9)});
-  if(selected){const m=inset(selected.points,.960),h=6+selected.lift*LIFT_PLAN;ctx.save();ctx.shadowColor='#22d9ff';ctx.shadowBlur=Math.max(5,scale*10);solid(m,'#33c5e7','#0d6d99',h,'#c3f9ff');ctx.restore();}
+  plots.filter(p=>isSold(p)&&p!==selected).forEach(p=>solid(inset(p.points,.960),'#b7444d','#772535',6+p.lift*LIFT_PLAN,'#f29693'));
+  if(selected){const m=inset(selected.points,.960),h=6+selected.lift*LIFT_PLAN,sold=isSold(selected);ctx.save();ctx.shadowColor=sold?'#ff626c':'#22d9ff';ctx.shadowBlur=Math.max(5,scale*10);solid(m,sold?'#ff6466':'#33c5e7',sold?'#962536':'#0d6d99',h,sold?'#ffe1de':'#c3f9ff');ctx.restore();}
  }
  // Keep connection points and lamp heads recognisable even at an overview scale.
  plots.forEach(p=>{const [x,y]=project(frontage(p),13.6);ellipse(x,y,Math.max(1.6,scale*2.5),Math.max(1.5,scale*2.1),'#168fc4');});
@@ -376,7 +391,7 @@ function initFallback(){
   if(k==='drain'||k==='sewer'){ctx.save();ctx.strokeStyle=k==='drain'?'#72d5e9':'#edb65a';ctx.lineWidth=Math.max(2,scale*3);ctx.setLineDash([8,4]);(k==='drain'?roadsideDrains.map(d=>[d.a,d.b]):sewerPaths).forEach(path=>{ctx.beginPath();ctx.moveTo(...project(path[0],7));path.slice(1).forEach(p=>ctx.lineTo(...project(p,7)));ctx.stroke()});ctx.restore();}
  }
 
- ctx.textAlign='center';ctx.textBaseline='middle';plots.forEach(p=>{let [x,y]=project(p.center,7+p.lift*LIFT_PLAN);let fs=Math.max(7,Math.min(26,scale*20));ctx.font='800 '+fs+'px Arial';ctx.lineWidth=Math.max(.8,fs*.13);ctx.strokeStyle=p===selected?'#07516b':lightingMode==='night'?'#0d263d':'#31552e';ctx.strokeText(p.n,x,y);ctx.fillStyle=p===selected?'#f1ffff':'#f8f7e7';ctx.fillText(p.n,x,y);});
+ ctx.textAlign='center';ctx.textBaseline='middle';plots.forEach(p=>{let [x,y]=project(p.center,7+p.lift*LIFT_PLAN);let fs=Math.max(7,Math.min(26,scale*20));ctx.font='800 '+fs+'px Arial';ctx.lineWidth=Math.max(.8,fs*.13);ctx.strokeStyle=isSold(p)?'#652232':p===selected?'#07516b':lightingMode==='night'?'#0d263d':'#31552e';ctx.strokeText(p.n,x,y);ctx.fillStyle=p===selected?'#f1ffff':'#f8f7e7';ctx.fillText(p.n,x,y);});
  [[1014,219,'OPEN SPACE'],[1001,626,'OPEN SPACE'],[1054,315,'UTILITY']].forEach(([x,y,t])=>{let p=project([x,y],6);ctx.font='700 '+Math.max(5.8,scale*12)+'px Arial';ctx.fillStyle=lightingMode==='night'?'#edf7ed':'#2c5736';ctx.strokeStyle=lightingMode==='night'?'#153b38':'#dbe7ca';ctx.lineWidth=3;ctx.strokeText(t,...p);ctx.fillText(t,...p)});
  byId('north').style.transform='rotate('+(angle*180/Math.PI)+'deg)';markerPositions(project,W,H);
  }
@@ -396,3 +411,60 @@ function initFallback(){
  byId('loading')?.remove();new ResizeObserver(size).observe(viewport);size();setDragMode('move');
 }
 try{init()}catch(error){console.info('WebGL unavailable. Using interactive software projection.');try{renderer?.domElement?.remove();initFallback();}catch(fail){console.error(fail);byId('loading').textContent='Map rendering is unavailable on this device. View the original plan or select a plot from the list.';viewport.style.background='url(layout-plan.jpeg) center/contain no-repeat';}}
+
+// Inventory is authoritative on the server. Never persist sales edits in this browser.
+let inventoryFetching=false,inventorySaving=false,inventoryRequest=0;
+const dialog=byId('inventory-dialog'),inventoryPlot=byId('inventory-plot'),inventoryNew=byId('inventory-new');
+for(const p of plots){const opt=document.createElement('option');opt.value=p.n;opt.textContent='Plot '+p.n;inventoryPlot.append(opt)}
+function applyInventory(data){
+ if(!data||!Array.isArray(data.soldPlots)||data.soldPlots.some(n=>!Number.isInteger(n)||!plotMap.has(n)))throw Error('Invalid inventory response.');
+ inventory.sold=new Set(data.soldPlots);inventory.loaded=true;inventory.stale=false;inventory.configured=true;inventory.canEdit=data.canEdit===true;inventory.supportsCode=data.supportsCode===true;
+ paintInventory();
+}
+function paintInventory(){
+ const admin=inventory.configured&&(inventory.canEdit||inventory.supportsCode);
+ byId('inventory-admin').hidden=!admin;
+ byId('sold-count').textContent=inventory.loaded?String(inventory.sold.size):'—';
+ byId('inventory-status').textContent=inventory.stale?'Live status unavailable. Confirm with the sales team.':inventory.loaded?'Live sold status · other plots require availability confirmation.':'Checking plot status…';
+ for(const b of list.querySelectorAll('button')){const sold=isSold(+b.dataset.plot);b.classList.toggle('sold-plot',sold);b.setAttribute('aria-label','Plot '+b.dataset.plot+' · '+plotStatus(+b.dataset.plot));b.title=plotStatus(+b.dataset.plot)}
+ if(selected)renderSelectedDetails(selected);
+ refreshPlotMaterials();if(fallback)fallback.draw();
+}
+async function refreshInventory(){
+ if(inventoryFetching||inventorySaving)return;inventoryFetching=true;const request=++inventoryRequest;
+ try{
+  const res=await fetch('/api/plot-status',{cache:'no-store',headers:{Accept:'application/json'}});
+  if(!res.ok)throw Error('Inventory not available');
+  const data=await res.json();if(request===inventoryRequest&&!inventorySaving)applyInventory(data);
+ }catch{if(request===inventoryRequest&&!inventorySaving){inventory.stale=true;paintInventory()}}
+ finally{inventoryFetching=false}
+}
+function updateInventoryCurrent(){const n=+inventoryPlot.value;byId('inventory-current').textContent='Current status: '+plotStatus(n);byId('inventory-current').classList.toggle('sold-status',isSold(n));inventoryNew.value=isSold(n)?'not-sold':'sold';}
+function openInventory(n){
+ if(!(inventory.configured&&(inventory.canEdit||inventory.supportsCode)))return;
+ inventoryPlot.value=String(n||selected?.n||1);
+ byId('inventory-code-label').hidden=inventory.canEdit;byId('inventory-code').required=!inventory.canEdit;byId('inventory-code').value='';
+ byId('inventory-result').textContent='';updateInventoryCurrent();dialog.showModal();
+}
+inventoryPlot.onchange=()=>{updateInventoryCurrent();byId('inventory-result').textContent=''};
+byId('inventory-admin').onclick=()=>openInventory(selected?.n);
+byId('quick-plot-manage').onclick=()=>openInventory(selected?.n);
+byId('close-inventory').onclick=()=>dialog.close();
+dialog.addEventListener('close',()=>{byId('inventory-code').value='';});
+byId('inventory-form').onsubmit=async e=>{
+ e.preventDefault();if(inventorySaving)return;
+ const plot=+inventoryPlot.value,sold=inventoryNew.value==='sold',result=byId('inventory-result');
+ if(!plotMap.has(plot)){result.textContent='Choose a plot from 1 to 114.';return}
+ if(!window.confirm((sold?'Mark Plot '+plot+' as sold?':'Remove the sold mark from Plot '+plot+'?')+' This changes the live layout.'))return;
+ const save=byId('inventory-save');inventorySaving=true;++inventoryRequest;save.disabled=true;save.textContent='Saving…';result.textContent='';
+ try{
+  const res=await fetch('/api/plot-status',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({plot,sold,...(!inventory.canEdit?{code:byId('inventory-code').value}:{})})});
+  const data=await res.json();if(!res.ok)throw Error(data.error||'Unable to save. Try again.');
+  applyInventory(data);updateInventoryCurrent();result.textContent='Plot '+plot+' saved as '+(sold?'sold':'not marked sold')+'.';byId('inventory-code').value='';
+  if(!selected||selected.n!==plot)choose(plot,{focus:true});
+ }catch(err){result.textContent=err.message||'Could not save. No change confirmed.'}
+ finally{inventorySaving=false;save.disabled=false;save.textContent='Save status'}
+};
+refreshInventory();
+setInterval(()=>{if(!document.hidden)refreshInventory()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshInventory()});
