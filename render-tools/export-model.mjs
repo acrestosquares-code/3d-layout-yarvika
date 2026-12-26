@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const base=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const imp=async f=>import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path.join(base,f),'utf8')).toString('base64'));
+const A=await imp('amenities.js'),I=await imp('infrastructure.js'),R=await imp('realism.js');
+const js=fs.readFileSync(path.join(base,'app.js'),'utf8');
+const {plots,frontage}=new Function(js.slice(js.indexOf('const plots=[];'),js.indexOf('const plotMap='))+js.slice(js.indexOf('function frontage('),js.indexOf('const allWaterModels'))+'\nreturn {plots,frontage}')();
+const footprint=JSON.parse(js.match(/const footprint=(\[.*?\]);/)[1]),greens=JSON.parse(js.match(/const greens=(\[.*?\]);/)[1]);
+fs.writeFileSync('/tmp/yarvika-render-data.json',JSON.stringify({plots,footprint,greens,roads:R.internalRoads,fixtures:[...A.models,...R.detailedBoxes,...I.lightModels,...I.buildWaterModels(plots,frontage),...I.sewerModels],drains:I.drainGeometry,walls:A.wallSegments,roofs:R.pitchedRoofs,slides:R.slides,path:R.gardenPath,beds:R.flowerBeds,lights:I.lightPositions,frontages:plots.map(p=>frontage(p))}));
